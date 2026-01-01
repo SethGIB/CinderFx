@@ -15,7 +15,7 @@ http://www.geometrictools.com/License/Boost/LICENSE_1_0.txt
 #include "cinder/gl/GlslProg.h"
 #include "cinder/gl/Texture.h"
 #include "cinder/Utilities.h"
-#include "cinder/params/Params.h"
+#include "cinder/CinderImGui.h"
 #include "cinder/app/RendererGl.h"
 
 using namespace ci;
@@ -43,46 +43,30 @@ private:
 	ci::vec2				mPrevPos;
 	cinderfx::Fluid2D		mFluid2D;
 	ci::gl::Texture2dRef	mTex;
-	params::InterfaceGl		mParams;
+	vector<string>			mBoundaryLabels;
+	int						mBoundaryId;
+
+	void updateGUI();
 };
 
 void Fluid2DBasicApp::setup()
 {
 	glEnable( GL_TEXTURE_2D );
 	
-	mDenScale = 25;    
+	mDenScale = 48;    
 	
-	mFluid2D.set( 192, 192 );
+	mFluid2D.set( 216, 216 );
  	mFluid2D.setDensityDissipation( 0.99f );
 	mVelScale = 3.0f*std::max( mFluid2D.resX(), mFluid2D.resY() );
-   	
-	mParams = params::InterfaceGl( "Params", ivec2( 300, 400 ) );
-	mParams.addParam( "Stam Step", mFluid2D.stamStepAddr() );
-	mParams.addSeparator();
-	mParams.addParam( "Velocity Input Scale", &mVelScale, "min=0 max=10000 step=1" );
-	mParams.addParam( "Density Input Scale", &mDenScale, "min=0 max=1000 step=1" );
-	mParams.addSeparator();
-	mParams.addParam( "Velocity Dissipation", mFluid2D.velocityDissipationAddr(), "min=0.0001 max=1 step=0.0001" );
-	mParams.addParam( "Density Dissipation", mFluid2D.densityDissipationAddr(), "min=0.0001 max=1 step=0.0001" );
-	mParams.addSeparator();
-	mParams.addParam( "Velocity Viscosity", mFluid2D.velocityViscosityAddr(), "min=0.000001 max=10 step=0.000001" );
-	mParams.addParam( "Density Viscosity", mFluid2D.densityViscosityAddr(), "min=0.000001 max=10 step=0.000001" );
-	mParams.addSeparator();
-	mParams.addParam( "Vorticity Confinement", mFluid2D.enableVorticityConfinementAddr() );
-	mParams.addSeparator();
-	std::vector<std::string> boundaries;
-	boundaries.push_back( "None" ); boundaries.push_back( "Wall" ); boundaries.push_back( "Wrap" );
-	mParams.addParam( "Boundary Type", boundaries, mFluid2D.boundaryTypeAddr() );
-	mParams.addSeparator();
-	mParams.addParam( "Enable Buoyancy", mFluid2D.enableBuoyancyAddr() );
-	mParams.addParam( "Buoyancy Scale", mFluid2D.buoyancyScaleAddr(), "min=0 max=100 step=0.001" );
-	mParams.addParam( "Vorticity Scale", mFluid2D.vorticityScaleAddr(), "min=0 max=1 step=0.001" );
-	mParams.hide();
+	mBoundaryLabels.push_back( "None" );
+	mBoundaryLabels.push_back( "Wall" );
+	mBoundaryLabels.push_back( "Wrap" );
     
 	mFluid2D.enableDensity();
 	mFluid2D.enableVorticityConfinement();
 	mFluid2D.initSimData();
-	
+
+	ImGui::Initialize();	
 }
 
 void Fluid2DBasicApp::keyDown( KeyEvent event )
@@ -134,9 +118,35 @@ void Fluid2DBasicApp::touchesEnded( TouchEvent event )
 {
 }
 
+void Fluid2DBasicApp::updateGUI()
+{
+	ImGui::Begin( "Fluid Params" );
+	ImGui::Checkbox( "Stam Step", mFluid2D.stamStepAddr() );
+	ImGui::Separator();
+	ImGui::DragFloat( "Velocity Input Scale", &mVelScale, 1.0f, 0.0f, 10000.0f );
+	ImGui::DragFloat( "Density Input Scale", &mDenScale, 1.0f, 0.0f, 1000.0f);
+	ImGui::Separator();
+	ImGui::DragFloat( "Velocity Dissipation", mFluid2D.velocityDissipationAddr(), 0.0001f, 0.0001f, 1.0f);
+	ImGui::DragFloat( "Density Dissipation", mFluid2D.densityDissipationAddr(), 0.0001f, 0.0001f, 1.0f);
+	ImGui::Separator();
+	ImGui::DragFloat( "Velocity Viscosity", mFluid2D.velocityViscosityAddr(), 0.000001f, 0.000001f, 10.0f);
+	ImGui::DragFloat( "Density Viscosity", mFluid2D.densityViscosityAddr(), 0.000001f, 0.000001f, 10.0f );
+	ImGui::Separator();
+	ImGui::Checkbox( "Vorticity Confinement", mFluid2D.enableVorticityConfinementAddr() );
+	ImGui::Separator();
+	ImGui::Combo( "Boundary Type", mFluid2D.boundaryTypeAddr(), mBoundaryLabels );
+	ImGui::Separator();
+	ImGui::Checkbox( "Enable Buoyancy", mFluid2D.enableBuoyancyAddr() );
+	ImGui::DragFloat( "Buoyancy Scale", mFluid2D.buoyancyScaleAddr(), 0.001f, 0.0f, 100.0f);
+	ImGui::DragFloat( "Vorticity Scale", mFluid2D.vorticityScaleAddr(), 0.001f, 1.0f, 100.0f );
+	ImGui::End();
+}
+
 void Fluid2DBasicApp::update()
 {
 	mFluid2D.step();
+	updateGUI();
+	//
 }
 
 void Fluid2DBasicApp::draw()
@@ -153,15 +163,13 @@ void Fluid2DBasicApp::draw()
 	}
 	gl::color( Color( 1, 1, 1 ) );
 	gl::draw( mTex, getWindowBounds() );
-
-	mParams.draw();
 }
 
 void prepareSettings( Fluid2DBasicApp::Settings *settings )
 {
-	settings->setWindowSize( 700, 700 );
+	settings->setWindowSize( 900, 900 );
     settings->setResizable( false ); 
-	settings->setFrameRate( 1000 );
+	settings->setFrameRate( 240 );
 	//settings->setMultiTouchEnabled();
 }
 
